@@ -106,9 +106,16 @@ namespace SpaceShared.UI
                 int tall = Math.Min(this.MaxValuesAtOnce, this.Choices.Length - this.ActivePosition) * this.Height;
                 int drawY = Math.Min((int)this.Position.Y, Game1.uiViewport.Height - tall);
                 var bounds2 = new Rectangle((int)this.Position.X, drawY, this.Width, this.Height * this.MaxValuesAtOnce);
-                if (bounds2.Contains(Game1.getOldMouseX(), Game1.getOldMouseY()))
+#if GMCM_UI_POINTER
+                int pointerX = GetDragMouseX();
+                int pointerY = GetDragMouseY();
+#else
+                int pointerX = Game1.getOldMouseX();
+                int pointerY = Game1.getOldMouseY();
+#endif
+                if (bounds2.Contains(pointerX, pointerY))
                 {
-                    int choice = (Game1.getOldMouseY() - drawY) / this.Height;
+                    int choice = (pointerY - drawY) / this.Height;
                     this.ActiveChoice = choice + this.ActivePosition;
 
                     this.Callback?.Invoke(this);

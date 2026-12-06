@@ -10,6 +10,7 @@
     <UpdateKeys>Nexus:5098</UpdateKeys>
 
     <TargetFramework>net6.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);GMCM_UI_POINTER</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
