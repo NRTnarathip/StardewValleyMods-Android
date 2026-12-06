@@ -81,7 +81,12 @@ namespace SpaceShared.UI
 
             if (this.Dragging)
             {
-                float perc = (Game1.getOldMouseX() - this.Position.X) / this.Width;
+#if GMCM_UI_POINTER
+                int pointerX = GetDragMouseX();
+#else
+                int pointerX = Game1.getOldMouseX();
+#endif
+                float perc = (pointerX - this.Position.X) / this.Width;
                 this.Value = Util.Adjust(this.Value, this.Interval);
                 this.Value = this.Value switch
                 {

@@ -2,6 +2,11 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+#if GMCM_UI_POINTER
+using System.Runtime.CompilerServices;
+using Microsoft.Xna.Framework.Input.Touch;
+using StardewValley.Menus;
+#endif
 using StardewModdingAPI;
 using StardewValley;
 
@@ -64,6 +69,21 @@ namespace SpaceShared.UI
                 return;
             }
 
+#if GMCM_UI_POINTER
+            int mouseX;
+            int mouseY;
+            if (Constants.TargetPlatform == GamePlatform.Android)
+            {
+                mouseX = Game1.getMouseX(true);
+                mouseY = Game1.getMouseY(true);
+            }
+            else
+            {
+                bool uiScale = Game1.uiMode || IsTitleScreen();
+                mouseX = Game1.getOldMouseX(uiScale);
+                mouseY = Game1.getOldMouseY(uiScale);
+            }
+#else
             int mouseX;
             int mouseY;
             if (Constants.TargetPlatform == GamePlatform.Android)
@@ -76,13 +96,19 @@ namespace SpaceShared.UI
                 mouseX = Game1.getOldMouseX();
                 mouseY = Game1.getOldMouseY();
             }
+#endif
 
             bool newHover = !hidden && !this.GetRoot().Obscured && this.Bounds.Contains(mouseX, mouseY);
             if (newHover && !this.Hover && this.HoveredSound != null)
                 Game1.playSound(this.HoveredSound);
             this.Hover = newHover;
 
-            this.ClickGestured = (Game1.input.GetMouseState().LeftButton == ButtonState.Pressed && Game1.oldMouseState.LeftButton == ButtonState.Released);
+            bool mouseClick = Game1.input.GetMouseState().LeftButton == ButtonState.Pressed && Game1.oldMouseState.LeftButton == ButtonState.Released;
+#if GMCM_UI_POINTER
+            this.ClickGestured = UseTitleTouchPress(mouseClick);
+#else
+            this.ClickGestured = mouseClick;
+#endif
             this.ClickGestured = this.ClickGestured || (Game1.options.gamepadControls && (Game1.input.GetGamePadState().IsButtonDown(Buttons.A) && !Game1.oldPadState.IsButtonDown(Buttons.A)));
             if (this.ClickGestured && (Dropdown.SinceDropdownWasActive > 0 || Dropdown.ActiveDropdown != null))
             {
@@ -91,6 +117,34 @@ namespace SpaceShared.UI
             if (this.Clicked && this.ClickedSound != null)
                 Game1.playSound(this.ClickedSound);
         }
+
+#if GMCM_UI_POINTER
+        private static bool IsTitleScreen()
+        {
+            return Game1.activeClickableMenu is TitleMenu && TitleMenu.subMenu == null;
+        }
+
+        private static bool UseTitleTouchPress(bool mouseClick)
+        {
+            if (Constants.TargetPlatform != GamePlatform.Android || !IsTitleScreen())
+                return mouseClick;
+
+            return GetAndroidTitleTouchPress(mouseClick);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool GetAndroidTitleTouchPress(bool mouseClick)
+        {
+            // The title gear updates through SMAPI, outside the game's menu update.
+            // Read the press directly from the touch sample that supplies the mouse coordinates.
+            TouchCollection touches = Game1.input.GetTouchState;
+            return touches.Count == 0 ? mouseClick : touches[0].State == TouchLocationState.Pressed;
+        }
+
+        internal static int GetDragMouseX() => Constants.TargetPlatform == GamePlatform.Android ? Game1.getMouseX(true) : Game1.getOldMouseX();
+
+        internal static int GetDragMouseY() => Constants.TargetPlatform == GamePlatform.Android ? Game1.getMouseY(true) : Game1.getOldMouseY();
+#endif
 
         public abstract void Draw(SpriteBatch b);
 

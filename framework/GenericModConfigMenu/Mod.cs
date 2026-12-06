@@ -96,7 +96,7 @@ namespace GenericModConfigMenu
             helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
             helper.Events.GameLoop.UpdateTicking += this.OnUpdateTicking;
             helper.Events.Display.WindowResized += this.OnWindowResized;
-            helper.Events.Display.Rendered += this.OnRendered;
+            helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
             helper.Events.Display.MenuChanged += this.OnMenuChanged;
             helper.Events.Input.MouseWheelScrolled += this.OnMouseWheelScrolled;
             helper.Events.Input.ButtonPressed += this.OnButtonPressed;
@@ -153,7 +153,14 @@ namespace GenericModConfigMenu
         /// <param name="scrollRow">The initial scroll position, represented by the row index at the top of the visible area.</param>
         private void OpenListMenuNew(int? scrollRow = null)
         {
-            Mod.ActiveConfigMenu = new ModConfigMenu(this.Config.ScrollSpeed, openModMenu: (mod, curScrollRow) => this.OpenModMenuNew(mod, page: null, listScrollRow: curScrollRow), openKeybindingsMenu: currScrollRow => OpenKeybindingsMenuNew(currScrollRow), this.ConfigManager, this.Helper.GameContent.Load<Texture2D>(AssetManager.KeyboardButton), scrollRow);
+            Mod.ActiveConfigMenu = new ModConfigMenu(
+                scrollSpeed: this.Config.ScrollSpeed,
+                openModMenu: (mod, curScrollRow) => this.OpenModMenuNew(mod, page: null, listScrollRow: curScrollRow),
+                openKeybindsMenu: this.OpenKeybindsMenuNew,
+                configs: this.ConfigManager,
+                keybindsTexture: this.Helper.GameContent.Load<Texture2D>(AssetManager.KeyboardButton),
+                scrollTo: scrollRow
+            );
         }
         private void OpenListMenu(int? scrollRow = null)
         {
@@ -265,7 +272,7 @@ namespace GenericModConfigMenu
                 Texture2D tex = this.Helper.GameContent.Load<Texture2D>(AssetManager.ConfigButton);
                 this.ConfigButton = new Button(tex)
                 {
-                    LocalPosition = new Vector2(36, Game1.viewport.Height - 100),
+                    LocalPosition = new Vector2(36, Game1.uiViewport.Height - 100),
                     Callback = _ =>
                     {
                         Game1.playSound("newArtifact");
@@ -280,7 +287,7 @@ namespace GenericModConfigMenu
             {
                 // Gamepad support
                 Texture2D tex = this.Helper.GameContent.Load<Texture2D>(AssetManager.ConfigButton);
-                ClickableComponent button = new(new(0, Game1.viewport.Height - 100, tex.Width / 2, tex.Height / 2), "GMCM") // Why /2? Who knows
+                ClickableComponent button = new(new(0, Game1.uiViewport.Height - 100, tex.Width / 2, tex.Height / 2), "GMCM") // Why /2? Who knows
                 {
                     myID = 509800,
                     rightNeighborID = tm.buttons[0].myID,
@@ -348,7 +355,7 @@ namespace GenericModConfigMenu
             BetterGameMenu?.OnPageCreated(evt =>
             {
                 if (evt.Tab == nameof(BetterGameMenuTabs.Options) && evt.Page is OptionsPage page)
-                    page.options.Add(new OptionsButton(I18n.Button_ModOptions(), () => this.OpenListMenuNew()));
+                    this.AddModOptionsButton(page);
             });
         }
 
@@ -389,23 +396,16 @@ namespace GenericModConfigMenu
         private void OnWindowResized(object sender, WindowResizedEventArgs e)
         {
             if (this.ConfigButton != null)
-                this.ConfigButton.LocalPosition = new Vector2(this.ConfigButton.Position.X, Game1.viewport.Height - 100);
+                this.ConfigButton.LocalPosition = new Vector2(this.ConfigButton.Position.X, Game1.uiViewport.Height - 100);
         }
 
-        /// <inheritdoc cref="IDisplayEvents.Rendered"/>
+        /// <inheritdoc cref="IDisplayEvents.RenderedActiveMenu"/>
         /// <param name="sender">The event sender.</param>
         /// <param name="e">The event arguments.</param>
-        private void OnRendered(object sender, RenderedEventArgs e)
+        private void OnRenderedActiveMenu(object sender, RenderedActiveMenuEventArgs e)
         {
             if (this.IsTitleMenuInteractable())
-            {
-                System.Console.WriteLine("draw config icon");
                 this.Ui?.Draw(e.SpriteBatch);
-            }
-            else
-            {
-                System.Console.WriteLine("skip render");
-            }
         }
 
         /// <inheritdoc cref="IDisplayEvents.MenuChanged"/>
@@ -413,11 +413,15 @@ namespace GenericModConfigMenu
         /// <param name="e">The event arguments.</param>
         private void OnMenuChanged(object sender, MenuChangedEventArgs e)
         {
-            if (e.NewMenu is GameMenu menu)
-            {
-                OptionsPage page = (OptionsPage)menu.pages[GameMenu.optionsTab];
-                page.options.Add(new OptionsButton(I18n.Button_ModOptions(), () => this.OpenListMenuNew()));
-            }
+            if (e.NewMenu is GameMenu menu && menu.pages[GameMenu.optionsTab] is OptionsPage page)
+                this.AddModOptionsButton(page);
+        }
+
+        private void AddModOptionsButton(OptionsPage page)
+        {
+            // Android keeps the options list private and has no public append method.
+            var options = this.Helper.Reflection.GetField<List<OptionsElement>>(page, "options", required: false)?.GetValue();
+            options?.Add(new OptionsButton(I18n.Button_ModOptions(), () => this.OpenListMenuNew()));
         }
 
         /// <inheritdoc cref="IInputEvents.ButtonPressed"/>
